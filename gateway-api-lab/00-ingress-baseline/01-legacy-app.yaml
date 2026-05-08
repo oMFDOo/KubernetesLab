@@ -1,0 +1,60 @@
+# 01-legacy-app.yaml
+# Phase 0의 백엔드: 그냥 요청을 echo back 하는 단순 서버.
+# CORS 헤더는 컨트롤러(Ingress NGINX)가 붙여줘야 하므로, 백엔드 자체는 헤더를 안 만든다.
+#
+# 학습 포인트:
+#   - Pod 자체는 ClusterIP Service로만 노출. 외부 노출은 Ingress의 역할.
+#   - hashicorp/http-echo가 아닌 ealen/echo-server를 쓰는 이유는, 후자가
+#     요청 헤더를 JSON으로 그대로 echo back 해주기 때문에 디버깅이 쉽다.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: legacy
+  labels:
+    novatech.io/phase: "0-ingress-baseline"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop-api
+  namespace: legacy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: shop-api
+  template:
+    metadata:
+      labels:
+        app: shop-api
+    spec:
+      containers:
+      - name: echo
+        image: ealen/echo-server:0.9.2
+        ports:
+        - containerPort: 80
+          name: http
+        env:
+        - name: PORT
+          value: "80"
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 1
+          periodSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shop-api
+  namespace: legacy
+spec:
+  type: ClusterIP
+  selector:
+    app: shop-api
+  ports:
+  - name: http
+    port: 80
+    targetPort: 80

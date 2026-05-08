@@ -1,0 +1,85 @@
+# 01-gateway-infra.yaml
+#
+# 인프라 팀의 영역: GatewayClass + Gateway.
+# - GatewayClass는 cluster-scoped이고 NGF 설치 시 자동으로 'nginx'라는 이름으로 만들어진다.
+#   여기서는 명시적으로 참조만 하고, 새로 만들지는 않는다.
+# - Gateway는 nginx-gateway 네임스페이스에 둔다 (NGF 데이터플레인이 같은 NS에 있다).
+# - allowedRoutes.namespaces.from = Selector → 'novatech.io/team=shop' 라벨이 붙은
+#   네임스페이스만 이 Gateway에 HTTPRoute를 붙일 수 있다.
+#   (멀티테넌시 boundary를 명시적으로 표현하는 게 Gateway API의 핵심 가치 중 하나)
+---
+# shop NS는 별도 라벨링: Gateway가 이 라벨을 보고 routes를 받아준다.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+  labels:
+    novatech.io/team: shop
+    novatech.io/phase: "1-gateway-migration"
+---
+# 백엔드는 Phase 0과 동일하게 echo 서버. 동일한 Service 이름(shop-api).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop-api
+  namespace: shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: shop-api
+  template:
+    metadata:
+      labels:
+        app: shop-api
+    spec:
+      containers:
+      - name: echo
+        image: ealen/echo-server:0.9.2
+        ports:
+        - containerPort: 80
+          name: http
+        env:
+        - name: PORT
+          value: "80"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shop-api
+  namespace: shop
+spec:
+  type: ClusterIP
+  selector:
+    app: shop-api
+  ports:
+  - name: http
+    port: 80
+    targetPort: 80
+---
+# Gateway: 외부에서 들어오는 트래픽을 받는 진입점.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: novatech-gateway
+  namespace: nginx-gateway
+spec:
+  gatewayClassName: nginx        # NGF 설치 시 자동 생성된 GatewayClass
+  listeners:
+  - name: http
+    protocol: HTTP
+    port: 80
+    hostname: "shop.novatech.local"
+    allowedRoutes:
+      namespaces:
+        from: Selector
+        # from: ALL 도 가능
+        selector:
+          matchLabels:
+            novatech.io/team: shop
+      kinds:
+      - kind: HTTPRoute
+      # GRPCRoute	L7 (gRPC)	gRPC 전용 로드밸런싱, 메서드 단위 라우팅
+      # TLSRoute	L4/L7 (TLS)	SNI(Server Name Indication) 기반의 TLS 통과(Passthrough)
+      # TCPRoute	L4 (TCP)	데이터베이스(MySQL, Redis)나 일반 TCP 서비스 연결
+      # UDPRoute	L4 (UDP)	게임 서버, 스트리밍, DNS 등 UDP 기반 통신

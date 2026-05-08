@@ -1,0 +1,38 @@
+# 02-legacy-ingress.yaml
+#
+# ⚠️ 의도적 결함이 들어있다 ⚠️
+#
+# CORS 어노테이션 키 이름이 'cors-allow-originnn' (n이 하나 더 있음).
+# K8s API 서버는 어노테이션 값을 검증하지 않으므로 apply는 통과한다.
+# Ingress NGINX 컨트롤러는 모르는 어노테이션을 그냥 무시하므로 CORS 헤더가 안 붙는다.
+# → 결과: 빌드도 되고, kubectl 출력도 멀쩡하지만 브라우저에서는 동작 안 함 (silent failure).
+#
+# 이게 어노테이션 기반 라우팅의 본질적 한계다. 다음 단계에서 Gateway API로 어떻게
+# 같은 함정을 구조적으로 막는지 본다.
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shop-ingress
+  namespace: legacy
+  annotations:
+    # CORS 활성화 (이건 정상)
+    nginx.ingress.kubernetes.io/enable-cors: "true"
+    # 🐛 BUG: 'cors-allow-origin'이 정상 키. 'cors-allow-originnn'은 오타.
+    # 이 어노테이션은 컨트롤러에 의해 silently ignored 된다.
+    nginx.ingress.kubernetes.io/cors-allow-origin: "https://frontend.novatech.local"
+    nginx.ingress.kubernetes.io/cors-allow-methods: "GET, POST, OPTIONS"
+    nginx.ingress.kubernetes.io/cors-allow-credentials: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: shop.novatech.local
+    http:
+      paths:
+      - path: /api
+        pathType: Prefix
+        backend:
+          service:
+            name: shop-api
+            port:
+              number: 80

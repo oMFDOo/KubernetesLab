@@ -1,0 +1,21 @@
+# =====================================================================
+# Task 3.4 — Role verbs 보강
+# ---------------------------------------------------------------------
+# 적용 방법 (둘 중 하나):
+#   1) kubectl apply -f 02-fix-role.yaml
+#   2) kubectl -n cicd-system patch role pipeline-bot-role --type=json -p='[
+#        {"op":"replace","path":"/rules/0/verbs","value":["get","list","watch"]},
+#        {"op":"replace","path":"/rules/1/verbs","value":["get","list"]}]'
+# =====================================================================
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pipeline-bot-role
+  namespace: cicd-system
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]    # list/watch 추가
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list"]             # list 추가

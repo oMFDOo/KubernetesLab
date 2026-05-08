@@ -1,0 +1,25 @@
+# =====================================================================
+# Task 2.1 — PVC 결함 수정
+# ---------------------------------------------------------------------
+# storageClassName / requests.storage 는 immutable 이므로 PVC 를
+# 재생성해야 한다. 적용 절차:
+#
+#   kubectl -n data-platform delete pvc db-storage-pvc
+#   kubectl apply -f 01-fix-pvc.yaml
+#
+# (Pod 가 PVC 를 마운트 중이라면 finalizer 로 인해 삭제가 멈춘다.
+#  Deployment replicas=0 으로 내린 뒤 PVC 삭제 → 매니페스트 적용
+#  → replicas=1 로 복귀 순서를 권장)
+# =====================================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: db-storage-pvc
+  namespace: data-platform
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: managed-ssd      # PV 와 일치 (정상값)
+  resources:
+    requests:
+      storage: 5Gi                   # PV 용량 이하

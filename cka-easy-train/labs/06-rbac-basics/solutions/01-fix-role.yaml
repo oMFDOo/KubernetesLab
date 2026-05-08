@@ -1,0 +1,22 @@
+# =====================================================================
+# Lab 06 정답 — Role verbs 보강
+# 적용:
+#   kubectl apply -f 01-fix-role.yaml
+# 또는 patch:
+#   kubectl -n lab-06-rbac patch role viewer-role --type=json -p='[
+#     {"op":"replace","path":"/rules/0/verbs","value":["get","list","watch"]},
+#     {"op":"add","path":"/rules/-","value":{"apiGroups":[""],"resources":["configmaps"],"verbs":["get","list"]}}
+#   ]'
+# =====================================================================
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: viewer-role
+  namespace: lab-06-rbac
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]      # list, watch 추가
+  - apiGroups: [""]
+    resources: ["configmaps"]            # 새 룰 추가
+    verbs: ["get", "list"]

@@ -1,0 +1,20 @@
+# =====================================================================
+# Lab 01 정답 — image 태그 수정
+# 적용:
+#   kubectl apply -f 01-fix-pod.yaml
+# 또는 (가장 빠름):
+#   kubectl -n lab-01-pod set image pod/web-server web=nginx:1.25-alpine
+# =====================================================================
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web-server
+  namespace: lab-01-pod
+  labels:
+    app: web-server
+spec:
+  containers:
+    - name: web
+      image: nginx:1.25-alpine        # 정상 태그
+      ports:
+        - containerPort: 80

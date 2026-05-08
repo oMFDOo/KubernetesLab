@@ -1,0 +1,45 @@
+# =====================================================================
+# Lab 04 정답 — image + readinessProbe 동시 수정
+# 적용:
+#   kubectl apply -f 01-fix-deployment.yaml
+# 또는 한 줄 patch:
+#   kubectl -n lab-04-deploy patch deploy app-server --type=strategic -p '{
+#     "spec":{"template":{"spec":{"containers":[{
+#       "name":"app",
+#       "image":"nginx:1.25-alpine",
+#       "readinessProbe":{"httpGet":{"path":"/","port":80},"initialDelaySeconds":2,"periodSeconds":5}
+#     }]}}}}'
+# =====================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-server
+  namespace: lab-04-deploy
+  labels:
+    app: app-server
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: app-server
+  template:
+    metadata:
+      labels:
+        app: app-server
+    spec:
+      containers:
+        - name: app
+          image: nginx:1.25-alpine        # 정상 태그
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /                      # /ready → /
+              port: 80
+            initialDelaySeconds: 2
+            periodSeconds: 5

@@ -1,0 +1,20 @@
+# =====================================================================
+# Lab 05 정답 — PVC 재생성 (storageClass + size 동시 수정)
+# 적용 절차:
+#   kubectl -n lab-05-pvc delete pod cache-app
+#   kubectl -n lab-05-pvc delete pvc cache-pvc
+#   kubectl apply -f 01-fix-pvc.yaml
+#   kubectl -n lab-05-pvc apply -f ../manifest.yaml   # Pod 재생성용 (옵션)
+# =====================================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cache-pvc
+  namespace: lab-05-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: train-ssd        # standard → train-ssd
+  resources:
+    requests:
+      storage: 1Gi                   # 5Gi → 1Gi (PV 2Gi 이하)

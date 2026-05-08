@@ -1,0 +1,108 @@
+# =====================================================================
+# scenarios/03-rbac-workload/manifest.yaml
+# Scenario 3: RBAC + Workload — 의도적 결함 포함
+# ---------------------------------------------------------------------
+# 결함 요약:
+#  (a) Deployment 의 image tag 가 잘못됨           → ImagePullBackOff
+#  (b) readinessProbe 가 잘못된 path/port          → 0/1 Ready
+#  (c) ConfigMap key 와 mount 참조 불일치          → 마운트 실패 (이벤트)
+#  (d) Role 의 verbs 에 list/watch 누락           → SA 권한 부족
+#  (e) RoleBinding subject 의 SA 이름 오타         → 바인딩 무효
+# =====================================================================
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pipeline-bot
+  namespace: cicd-system
+---
+# 결함 (d): verbs 부족
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pipeline-bot-role
+  namespace: cicd-system
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get"]                # << 결함 (d): list, watch 누락
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get"]                # << 결함 (d): list 누락
+---
+# 결함 (e): subject SA 이름 오타
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pipeline-bot-binding
+  namespace: cicd-system
+subjects:
+  - kind: ServiceAccount
+    name: pipeline-robot          # << 결함 (e): 정상값 'pipeline-bot'
+    namespace: cicd-system
+roleRef:
+  kind: Role
+  name: pipeline-bot-role
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pipeline-config
+  namespace: cicd-system
+data:
+  # Deployment 가 이 key 를 마운트해야 함
+  runner.conf: |
+    log-level=info
+    poll-interval=15s
+    workers=4
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pipeline-runner
+  namespace: cicd-system
+  labels:
+    app: pipeline-runner
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: pipeline-runner
+  template:
+    metadata:
+      labels:
+        app: pipeline-runner
+    spec:
+      serviceAccountName: pipeline-bot
+      containers:
+        - name: runner
+          # 결함 (a): 잘못된 태그
+          image: nginx:1.25-typo
+          ports:
+            - containerPort: 80
+              name: http
+          # 결함 (b): nginx 에 /readyz 없음, 8081 미수신
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8081
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          volumeMounts:
+            - name: cfg
+              mountPath: /etc/runner
+              readOnly: true
+      volumes:
+        - name: cfg
+          configMap:
+            name: pipeline-config
+            items:
+              # 결함 (c): key 'config.yaml' 은 ConfigMap 에 존재하지 않음
+              - key: config.yaml
+                path: runner.conf

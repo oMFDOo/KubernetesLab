@@ -1,0 +1,127 @@
+# =====================================================================
+# scenarios/01-network-security/manifest.yaml
+# Scenario 1: Networking + Security + DNS — 의도적 결함 포함
+# ---------------------------------------------------------------------
+# 결함 요약:
+#  (a) Service `api-backend-svc` selector 오타 → 엔드포인트 0개
+#  (b) NetworkPolicy `default-deny` 만 존재    → 모든 통신 차단
+#  (c) Ingress `web-ingress` backend 의 service 이름이 잘못됨
+# =====================================================================
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-backend
+  namespace: prod-web
+  labels:
+    app: api-backend
+    tier: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api-backend
+      tier: backend
+  template:
+    metadata:
+      labels:
+        app: api-backend
+        tier: backend
+    spec:
+      containers:
+        - name: backend
+          image: hashicorp/http-echo:1.0
+          args:
+            - "-text=hello-from-api-backend"
+            - "-listen=:8080"
+          ports:
+            - containerPort: 8080
+              name: http
+---
+# 결함 (a): selector 오타 (api-backennd)
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-backend-svc
+  namespace: prod-web
+spec:
+  type: ClusterIP
+  selector:
+    app: api-backennd          # << TYPO: 정상값은 api-backend
+    tier: backend
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-frontend
+  namespace: prod-web
+  labels:
+    app: web-frontend
+    tier: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web-frontend
+      tier: frontend
+  template:
+    metadata:
+      labels:
+        app: web-frontend
+        tier: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: nicolaka/netshoot:v0.11
+          command: ["sh", "-c", "sleep infinity"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-frontend-svc
+  namespace: prod-web
+spec:
+  selector:
+    app: web-frontend
+    tier: frontend
+  ports:
+    - port: 80
+      targetPort: 80
+---
+# 결함 (b): default-deny — Ingress / Egress 전부 차단
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: prod-web
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+# 결함 (c): backend service 이름이 'api-backend-service' 로 잘못 지정
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web-ingress
+  namespace: prod-web
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: shop.cka.lab
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: api-backend-service   # << 잘못된 이름 (api-backend-svc 가 정상)
+                port:
+                  number: 80

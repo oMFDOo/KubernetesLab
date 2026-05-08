@@ -1,0 +1,52 @@
+# =====================================================================
+# Lab 06 — RBAC 기초 (★★)
+# 결함 2개:
+#  (a) Role 의 verbs 부족 (list/watch 누락)
+#  (b) RoleBinding subject 의 SA 이름 오타
+# =====================================================================
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: viewer-sa
+  namespace: lab-06-rbac
+---
+# 결함 (a): pods 에 list/watch 가 없음, configmaps 권한 자체 없음
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: viewer-role
+  namespace: lab-06-rbac
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get"]                    # << list/watch 누락
+---
+# 결함 (b): 'viwer-sa' (오타). 정상값은 'viewer-sa'
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: viewer-binding
+  namespace: lab-06-rbac
+subjects:
+  - kind: ServiceAccount
+    name: viwer-sa                    # << 결함 (b)
+    namespace: lab-06-rbac
+roleRef:
+  kind: Role
+  name: viewer-role
+  apiGroup: rbac.authorization.k8s.io
+---
+# 학습용 Pod (이 Pod 자체는 RBAC 결함과 무관, SA 가 어떤 권한 갖는지 확인용)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: viewer-shell
+  namespace: lab-06-rbac
+spec:
+  serviceAccountName: viewer-sa
+  restartPolicy: OnFailure
+  containers:
+    - name: kubectl
+      image: bitnami/kubectl:1.30
+      command: ["sh", "-c", "sleep 3600"]

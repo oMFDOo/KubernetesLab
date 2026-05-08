@@ -1,0 +1,60 @@
+# =====================================================================
+# Task 1.2 — NetworkPolicy 추가 (default-deny 유지한 채 양방향 허용)
+# ---------------------------------------------------------------------
+# NetworkPolicy 는 additive 이므로 default-deny 옆에 허용 정책을 더한다.
+# frontend Egress + backend Ingress + DNS Egress 세 개의 허용이 필요.
+# =====================================================================
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-frontend-to-backend
+  namespace: prod-web
+spec:
+  podSelector:
+    matchLabels:
+      app: web-frontend          # 정책 주체: frontend Pod
+  policyTypes:
+    - Egress
+  egress:
+    # (1) backend Pod 의 8080 으로 송신 허용
+    - to:
+        - podSelector:
+            matchLabels:
+              app: api-backend
+      ports:
+        - protocol: TCP
+          port: 8080
+    # (2) DNS 송신 허용 (CoreDNS)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backend-from-frontend
+  namespace: prod-web
+spec:
+  podSelector:
+    matchLabels:
+      app: api-backend           # 정책 주체: backend Pod
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: web-frontend
+      ports:
+        - protocol: TCP
+          port: 8080

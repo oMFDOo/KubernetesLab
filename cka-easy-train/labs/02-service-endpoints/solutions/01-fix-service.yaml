@@ -1,0 +1,21 @@
+# =====================================================================
+# Lab 02 정답 — selector 수정
+# 적용:
+#   kubectl apply -f 01-fix-service.yaml
+# 또는 patch 한 줄:
+#   kubectl -n lab-02-svc patch svc frontend-svc --type=json \
+#     -p='[{"op":"replace","path":"/spec/selector/tier","value":"web"}]'
+# =====================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-svc
+  namespace: lab-02-svc
+spec:
+  type: ClusterIP
+  selector:
+    app: frontend
+    tier: web                # webby → web (정상값)
+  ports:
+    - port: 80
+      targetPort: 80

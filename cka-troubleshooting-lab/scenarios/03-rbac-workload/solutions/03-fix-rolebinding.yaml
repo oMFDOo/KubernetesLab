@@ -1,0 +1,24 @@
+# =====================================================================
+# Task 3.5 — RoleBinding subject 이름 수정
+# ---------------------------------------------------------------------
+# 적용 방법 (둘 중 하나):
+#   1) kubectl apply -f 03-fix-rolebinding.yaml
+#   2) kubectl -n cicd-system patch rolebinding pipeline-bot-binding --type=json \
+#        -p='[{"op":"replace","path":"/subjects/0/name","value":"pipeline-bot"}]'
+#
+# 주의: RoleBinding.roleRef 는 immutable 이므로 절대 수정하지 말 것
+#       (이름을 수정하려면 삭제 후 재생성 필요 → 본 시나리오는 subject 만 수정)
+# =====================================================================
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pipeline-bot-binding
+  namespace: cicd-system
+subjects:
+  - kind: ServiceAccount
+    name: pipeline-bot               # pipeline-robot → pipeline-bot
+    namespace: cicd-system
+roleRef:
+  kind: Role
+  name: pipeline-bot-role
+  apiGroup: rbac.authorization.k8s.io

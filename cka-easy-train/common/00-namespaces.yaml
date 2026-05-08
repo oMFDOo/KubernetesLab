@@ -1,0 +1,45 @@
+# =====================================================================
+# common/00-namespaces.yaml
+# 7개 랩에서 사용하는 네임스페이스
+# =====================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab-01-pod
+  labels: { track: easy-train, lab: "01" }
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab-02-svc
+  labels: { track: easy-train, lab: "02" }
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab-03-cm
+  labels: { track: easy-train, lab: "03" }
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab-04-deploy
+  labels: { track: easy-train, lab: "04" }
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab-05-pvc
+  labels: { track: easy-train, lab: "05" }
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab-06-rbac
+  labels: { track: easy-train, lab: "06" }
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab-07-netpol
+  labels: { track: easy-train, lab: "07" }

@@ -1,0 +1,107 @@
+# =====================================================================
+# scenarios/02-storage-scheduling/manifest.yaml
+# Scenario 2: Storage + Scheduling — 의도적 결함 포함
+# ---------------------------------------------------------------------
+# 결함 요약:
+#  (a) PVC `db-storage-pvc` storageClassName 이 PV 와 다름  → 미바인딩
+#  (b) PVC 요청 용량이 PV 보다 큼                            → 미바인딩
+#  (c) Pod 의 nodeSelector 가 존재하지 않는 라벨 사용         → 스케줄 불가
+#  (d) Pod 가 노드 taint(`workload=critical:NoSchedule`)를 못 견딤
+#
+# (참고) setup.sh 가 임의 워커 노드에 다음을 적용한다:
+#  - taint  : workload=critical:NoSchedule
+#  - label  : topology.cka.lab/zone=zone-a
+# =====================================================================
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: managed-ssd
+provisioner: kubernetes.io/no-provisioner
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: db-storage-pv
+  labels:
+    type: local
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: managed-ssd
+  hostPath:
+    path: /tmp/db-storage-pv
+    type: DirectoryOrCreate
+---
+# 결함 (a)+(b): storageClassName 불일치 + 용량 초과
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: db-storage-pvc
+  namespace: data-platform
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard-ssd     # << 결함 (a): 정상값은 managed-ssd
+  resources:
+    requests:
+      storage: 10Gi                  # << 결함 (b): PV 가 5Gi 라 바인딩 불가
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analytics-db
+  namespace: data-platform
+  labels:
+    app: analytics-db
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: analytics-db
+  template:
+    metadata:
+      labels:
+        app: analytics-db
+    spec:
+      # 결함 (c): 존재하지 않는 zone 값
+      nodeSelector:
+        topology.cka.lab/zone: zone-b
+      # 결함 (d): tolerations 누락
+      containers:
+        - name: db
+          image: postgres:16-alpine
+          env:
+            - name: POSTGRES_PASSWORD
+              value: "labpass"
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - containerPort: 5432
+              name: pg
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: db-storage-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: analytics-db-svc
+  namespace: data-platform
+spec:
+  selector:
+    app: analytics-db
+  ports:
+    - port: 5432
+      targetPort: 5432

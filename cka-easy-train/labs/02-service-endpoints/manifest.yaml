@@ -1,0 +1,42 @@
+# =====================================================================
+# Lab 02 — Service Endpoints 0개 (★)
+# 결함: Service.spec.selector 가 Pod 라벨과 다름
+# =====================================================================
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: lab-02-svc
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: frontend
+      tier: web
+  template:
+    metadata:
+      labels:
+        app: frontend
+        tier: web
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.25-alpine
+          ports:
+            - containerPort: 80
+---
+# 결함: selector.tier=webby (정상값: web)
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-svc
+  namespace: lab-02-svc
+spec:
+  type: ClusterIP
+  selector:
+    app: frontend
+    tier: webby           # << 결함
+  ports:
+    - port: 80
+      targetPort: 80

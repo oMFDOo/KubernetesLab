@@ -1,0 +1,45 @@
+# 02-httproute-main.yaml
+#
+# 서비스 팀(앱 개발자)의 영역: HTTPRoute.
+# - parentRefs로 nginx-gateway/novatech-gateway에 attach
+# - /api prefix를 shop-api Service로 라우팅
+# - ResponseHeaderModifier filter로 CORS 응답 헤더 추가
+#
+# Phase 0과의 비교 포인트:
+# - Phase 0의 'cors-allow-originnn' 같은 오타를 여기서 내면? type/필드 이름 타입은
+#   K8s API 서버가 OpenAPI 스키마로 검증한다.
+#   예) type을 'ResponseHeaderModifierr'로 적으면 apply 단계에서 거부된다.
+#   예) responseHeaderModifier를 잘못된 형태로 적어도 마찬가지.
+#   → "구조화된 spec"이 silent failure를 본질적으로 막는다.
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: shop-api-route
+  namespace: shop
+spec:
+  parentRefs:
+  - name: novatech-gateway
+    namespace: nginx-gateway
+    sectionName: http       # Gateway의 listeners[].name 중 'http'에 attach
+  hostnames:
+  - "shop.novatech.local"
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /api
+    filters:
+    - type: ResponseHeaderModifier
+      responseHeaderModifier:
+        add:
+        - name: Access-Control-Allow-Origin
+          value: "https://frontend.novatech.local"
+        - name: Access-Control-Allow-Methods
+          value: "GET, POST, OPTIONS"
+        - name: Access-Control-Allow-Credentials
+          value: "true"
+    backendRefs:
+    - name: shop-api
+      port: 80
+      weight: 1

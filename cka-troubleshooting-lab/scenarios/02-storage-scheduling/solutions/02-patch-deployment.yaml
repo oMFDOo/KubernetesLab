@@ -1,0 +1,55 @@
+# =====================================================================
+# Task 2.2 + 2.3 — Deployment NodeSelector / Toleration 수정
+# ---------------------------------------------------------------------
+# 적용 방법 (둘 중 하나):
+#   1) kubectl apply -f 02-patch-deployment.yaml
+#   2) kubectl -n data-platform patch deploy analytics-db --type=strategic -p '{
+#        "spec":{"template":{"spec":{
+#          "nodeSelector":{"topology.cka.lab/zone":"zone-a"},
+#          "tolerations":[{"key":"workload","operator":"Equal","value":"critical","effect":"NoSchedule"}]
+#        }}}}'
+# =====================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analytics-db
+  namespace: data-platform
+  labels:
+    app: analytics-db
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: analytics-db
+  template:
+    metadata:
+      labels:
+        app: analytics-db
+    spec:
+      nodeSelector:
+        topology.cka.lab/zone: zone-a       # zone-b → zone-a
+      tolerations:
+        - key: workload
+          operator: Equal
+          value: critical
+          effect: NoSchedule
+      containers:
+        - name: db
+          image: postgres:16-alpine
+          env:
+            - name: POSTGRES_PASSWORD
+              value: "labpass"
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - containerPort: 5432
+              name: pg
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: db-storage-pvc

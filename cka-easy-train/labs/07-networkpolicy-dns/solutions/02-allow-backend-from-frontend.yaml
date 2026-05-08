@@ -1,0 +1,23 @@
+# =====================================================================
+# Lab 07 정답 (2/2) — backend Ingress 허용
+# frontend 라벨을 가진 Pod 로부터의 8080 만 허용
+# =====================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backend-from-frontend
+  namespace: lab-07-netpol
+spec:
+  podSelector:
+    matchLabels:
+      app: backend
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: frontend
+      ports:
+        - protocol: TCP
+          port: 8080

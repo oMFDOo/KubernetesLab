@@ -1,0 +1,136 @@
+# 01-frontend-team.yaml
+#
+# Frontend 팀의 정상 라우팅. 이걸 먼저 배포해서 creation timestamp를 선점한다.
+# - 새 Gateway 'team-gateway'를 만든다 (Phase 1의 novatech-gateway와 분리).
+# - allowedRoutes.namespaces.from = Selector → 'novatech.io/team in (frontend, backend)' 라벨 NS만 허용.
+# - frontend NS에 정상 HTTPRoute (path /api → frontend-svc).
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: frontend-team
+  labels:
+    novatech.io/team: frontend
+    novatech.io/phase: "2-multi-tenancy"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: backend-team
+  labels:
+    novatech.io/team: backend
+    novatech.io/phase: "2-multi-tenancy"
+---
+# Frontend 백엔드 (echo)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend-app
+  namespace: frontend-team
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: frontend-app }
+  template:
+    metadata:
+      labels: { app: frontend-app }
+    spec:
+      containers:
+      - name: echo
+        image: ealen/echo-server:0.9.2
+        ports:
+        - containerPort: 80
+        env:
+        - name: PORT
+          value: "80"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-svc
+  namespace: frontend-team
+spec:
+  selector: { app: frontend-app }
+  ports:
+  - port: 80
+    targetPort: 80
+---
+# Backend 백엔드 (echo, 정상 이름은 'payment-service')
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-app
+  namespace: backend-team
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: payment-app }
+  template:
+    metadata:
+      labels: { app: payment-app }
+    spec:
+      containers:
+      - name: echo
+        image: ealen/echo-server:0.9.2
+        ports:
+        - containerPort: 80
+        env:
+        - name: PORT
+          value: "80"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-service       # 진짜 이름은 이거. backend 팀 신입이 'payment-svc-typo'로 잘못 적을 예정.
+  namespace: backend-team
+spec:
+  selector: { app: payment-app }
+  ports:
+  - port: 80
+    targetPort: 80
+---
+# 두 팀이 공유하는 Gateway. 인프라 팀이 운영.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: team-gateway
+  namespace: nginx-gateway
+spec:
+  gatewayClassName: nginx
+  listeners:
+  - name: http
+    protocol: HTTP
+    port: 80
+    hostname: "app.novatech.local"
+    allowedRoutes:
+      namespaces:
+        from: Selector
+        selector:
+          matchExpressions:
+          - key: novatech.io/team
+            operator: In
+            values: ["frontend", "backend"]
+      kinds:
+      - kind: HTTPRoute
+---
+# Frontend 팀의 정상 HTTPRoute (먼저 생성됨 → tie-break 우위)
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: frontend-route
+  namespace: frontend-team
+spec:
+  parentRefs:
+  - name: team-gateway
+    namespace: nginx-gateway
+    sectionName: http
+  hostnames:
+  - "app.novatech.local"
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /api
+    backendRefs:
+    - name: frontend-svc
+      port: 80

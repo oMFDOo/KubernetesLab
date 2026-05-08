@@ -1,0 +1,27 @@
+# 02-imagegen-tlsroute.yaml
+#
+# TLSRoute: SNI 'imagegen.novatech.local'로 들어온 트래픽을 mlops/imagegen Service로 패스스루.
+#
+# Gateway API v1.5.0부터 TLSRoute는 v1으로 승격되었다.
+# 참고: https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.5.0
+#
+# 기타:
+# - hostnames는 SNI와 매칭된다 (path 매칭은 TLS 평문이 아니라 불가능).
+# - port는 백엔드 Service의 listening port (443).
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: TLSRoute
+metadata:
+  name: imagegen-route
+  namespace: mlops
+spec:
+  parentRefs:
+  - name: imagegen-gateway
+    namespace: nginx-gateway
+    sectionName: tls
+  hostnames:
+  - "imagegen.novatech.local"
+  rules:
+  - backendRefs:
+    - name: imagegen
+      port: 443

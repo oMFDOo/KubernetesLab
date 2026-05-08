@@ -1,0 +1,64 @@
+# =====================================================================
+# Lab 05 — PVC ↔ PV 바인딩 실패 (★★)
+# 결함 2개:
+#  (a) PVC 의 storageClassName 이 PV 와 다름
+#  (b) PVC 요청 용량이 PV 보다 큼
+# =====================================================================
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: train-ssd
+provisioner: kubernetes.io/no-provisioner
+volumeBindingMode: Immediate
+reclaimPolicy: Retain
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: cache-pv
+  labels:
+    type: local
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: train-ssd
+  hostPath:
+    path: /tmp/cache-pv
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cache-pvc
+  namespace: lab-05-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard           # << 결함 (a): 정상값은 train-ssd
+  resources:
+    requests:
+      storage: 5Gi                     # << 결함 (b): PV 가 2Gi 라 초과
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cache-app
+  namespace: lab-05-pvc
+  labels:
+    app: cache-app
+spec:
+  containers:
+    - name: writer
+      image: busybox:1.36
+      command: ["sh", "-c", "echo hello > /data/hello.txt && sleep 3600"]
+      volumeMounts:
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: cache-pvc

@@ -1,0 +1,73 @@
+# =====================================================================
+# Lab 07 — NetworkPolicy + DNS Capstone (★★★)
+# 결함 3개:
+#  (a) frontend Pod 의 Egress 차단 (default-deny)
+#  (b) backend Pod 의 Ingress 차단 (default-deny)
+#  (c) DNS Egress 차단 (default-deny)
+# 학습자가 추가할 정책: allow-frontend-to-backend + allow-backend-from-frontend
+# =====================================================================
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: lab-07-netpol
+  labels: { app: backend }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: backend }
+  template:
+    metadata:
+      labels: { app: backend }
+    spec:
+      containers:
+        - name: backend
+          image: hashicorp/http-echo:1.0
+          args:
+            - "-text=hello-from-backend"
+            - "-listen=:8080"
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-svc
+  namespace: lab-07-netpol
+spec:
+  selector: { app: backend }
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: lab-07-netpol
+  labels: { app: frontend }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: frontend }
+  template:
+    metadata:
+      labels: { app: frontend }
+    spec:
+      containers:
+        - name: tester
+          image: nicolaka/netshoot:v0.11
+          command: ["sh", "-c", "sleep infinity"]
+---
+# 결함 (a)+(b)+(c): 모든 Ingress / Egress 차단
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: lab-07-netpol
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress

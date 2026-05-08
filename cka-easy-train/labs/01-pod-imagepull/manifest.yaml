@@ -1,0 +1,17 @@
+# =====================================================================
+# Lab 01 — Pod ImagePullBackOff (★)
+# 결함: 컨테이너 이미지 태그가 잘못되어 풀링 실패
+# =====================================================================
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web-server
+  namespace: lab-01-pod
+  labels:
+    app: web-server
+spec:
+  containers:
+    - name: web
+      image: nginx:1.25-doesnotexist     # << 결함: 존재하지 않는 태그
+      ports:
+        - containerPort: 80

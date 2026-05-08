@@ -1,0 +1,38 @@
+# 02-backend-team-conflict.yaml
+#
+# ⚠️ 신입 개발자가 만든 PR (의도적으로 결함 두 군데) ⚠️
+#
+# 결함 ①: hostnames와 path가 frontend-route와 동일.
+#         같은 'app.novatech.local' + '/api' prefix를 또 점유하려 한다.
+#         → Gateway API tie-break: creation timestamp가 빠른 frontend-route가 트래픽 가져감.
+#         → 신입의 라우트는 Accepted=True지만 실제로 트래픽이 안 옴 (silent waste).
+#
+# 결함 ②: backendRefs.name = 'payment-svc-typo' (실제 Service 이름은 'payment-service').
+#         → ResolvedRefs=False, Reason=BackendNotFound가 즉시 Status에 떠오름.
+#         → Phase 0의 silent failure와 정반대. 이게 Gateway API의 핵심 가치.
+#
+# 학습:
+#   - Accepted (spec valid)와 ResolvedRefs (refs resolvable)가 분리된 이유를 체감하라.
+#   - 결함 ①은 spec 자체가 valid하므로 Accepted=True (path 충돌은 tie-break로 처리).
+#   - 결함 ②는 ref가 resolvable하지 않으므로 ResolvedRefs=False (즉시 표면화).
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: payment-route
+  namespace: backend-team
+spec:
+  parentRefs:
+  - name: team-gateway
+    namespace: nginx-gateway
+    sectionName: http
+  hostnames:
+  - "app.novatech.local"           # ← frontend-route와 동일 (충돌 ①)
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /api                 # ← frontend-route와 동일 path prefix (충돌 ①)
+    backendRefs:
+    - name: payment-svc-typo        # ← 존재하지 않는 Service 이름 (오타 ②)
+      port: 80

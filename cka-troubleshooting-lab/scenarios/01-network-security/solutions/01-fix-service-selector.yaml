@@ -1,0 +1,22 @@
+# =====================================================================
+# Task 1.1 — Service selector 오타 수정
+# ---------------------------------------------------------------------
+# 적용 방법 (둘 중 하나):
+#   1) kubectl apply -f 01-fix-service-selector.yaml
+#   2) kubectl -n prod-web patch svc api-backend-svc --type=json \
+#        -p='[{"op":"replace","path":"/spec/selector/app","value":"api-backend"}]'
+# =====================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-backend-svc
+  namespace: prod-web
+spec:
+  type: ClusterIP
+  selector:
+    app: api-backend            # 정상값 (오타 수정)
+    tier: backend
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP

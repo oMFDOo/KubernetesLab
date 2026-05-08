@@ -1,0 +1,39 @@
+# =====================================================================
+# Lab 07 정답 (1/2) — frontend Egress 허용
+# 두 가지 트래픽:
+#   1) backend Pod 의 8080 (TCP)
+#   2) kube-dns Pod 의 53 (UDP + TCP)
+# =====================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-frontend-to-backend
+  namespace: lab-07-netpol
+spec:
+  podSelector:
+    matchLabels:
+      app: frontend
+  policyTypes:
+    - Egress
+  egress:
+    # (1) backend:8080 허용
+    - to:
+        - podSelector:
+            matchLabels:
+              app: backend
+      ports:
+        - protocol: TCP
+          port: 8080
+    # (2) DNS 허용 (kube-system 의 CoreDNS)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

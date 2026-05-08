@@ -1,0 +1,21 @@
+# =====================================================================
+# Lab 06 정답 — RoleBinding subject 수정
+# 적용:
+#   kubectl apply -f 02-fix-rolebinding.yaml
+# 또는 patch (가장 빠름):
+#   kubectl -n lab-06-rbac patch rolebinding viewer-binding --type=json \
+#     -p='[{"op":"replace","path":"/subjects/0/name","value":"viewer-sa"}]'
+# =====================================================================
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: viewer-binding
+  namespace: lab-06-rbac
+subjects:
+  - kind: ServiceAccount
+    name: viewer-sa            # viwer-sa → viewer-sa
+    namespace: lab-06-rbac
+roleRef:
+  kind: Role
+  name: viewer-role
+  apiGroup: rbac.authorization.k8s.io

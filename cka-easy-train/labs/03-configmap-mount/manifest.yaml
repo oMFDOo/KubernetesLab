@@ -1,0 +1,31 @@
+# =====================================================================
+# Lab 03 — ConfigMap 마운트 실패 (★)
+# 결함: Pod 의 envFrom 이 존재하지 않는 ConfigMap 이름을 참조
+# =====================================================================
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: lab-03-cm
+data:
+  GREETING: "hello-from-configmap"
+  LOG_LEVEL: "info"
+---
+# 결함: configMapRef.name 이 'app-cofig' (오타)
+apiVersion: v1
+kind: Pod
+metadata:
+  name: env-printer
+  namespace: lab-03-cm
+  labels:
+    app: env-printer
+spec:
+  restartPolicy: OnFailure
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "echo GREETING=$GREETING; echo LOG_LEVEL=$LOG_LEVEL; sleep 3600"]
+      envFrom:
+        - configMapRef:
+            name: app-cofig          # << 결함: 정상값은 'app-config'

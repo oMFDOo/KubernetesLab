@@ -1,0 +1,39 @@
+# =====================================================================
+# Lab 04 — Deployment Rolling Update 멈춤 (★★)
+# 결함 2개:
+#  (a) image tag 가 잘못됨        → ImagePullBackOff
+#  (b) readinessProbe path 잘못됨 → 0/1 Ready
+# =====================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-server
+  namespace: lab-04-deploy
+  labels:
+    app: app-server
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: app-server
+  template:
+    metadata:
+      labels:
+        app: app-server
+    spec:
+      containers:
+        - name: app
+          image: nginx:1.25-typo                # << 결함 (a)
+          ports:
+            - containerPort: 80
+          readinessProbe:                       # << 결함 (b): /ready 는 nginx 에 없음
+            httpGet:
+              path: /ready
+              port: 80
+            initialDelaySeconds: 2
+            periodSeconds: 5
